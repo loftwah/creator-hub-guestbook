@@ -189,7 +189,7 @@ export function html(
   if (example) description = "Fictional Creator Hub example. " + description;
   const exampleNotice = example ? `<aside aria-label="Creator Hub demo" style="background:var(--surface);border-block:1px solid var(--border)">
     <div class="row" style="max-width:1248px;margin:auto;padding:6px clamp(20px,3vw,32px);gap:0 16px">
-      <span><strong>Creator Hub demo</strong> · Mara Quinn and the original postcard are fictional.${pagePath === "/contribute" ? " This form sends real submissions for review." : ""}</span>
+      <span><strong>Creator Hub demo</strong> · Mara Quinn and the original postcard are fictional.${pagePath === "/contribute" ? " Only Send for approval puts a postcard in the real review queue." : ""}</span>
       <a href="https://creator-hub.loftwah.com/" style="display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px">Mara’s profile</a>
     </div></aside>` : "";
   const canonical = origin + base + (pagePath === "/" ? "/" : pagePath);

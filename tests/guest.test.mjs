@@ -192,3 +192,29 @@ test('receipt recording outage cannot change successful submission or expose dia
  const f=fixture('/guestbook');const original=globalThis.fetch;try{await f.configure();f.env.USAGE_ENDPOINT='https://counts.example.test/api/usage/guestbook';f.env.USAGE_TOKEN='b'.repeat(48);globalThis.fetch=async()=>{throw Error('private analytics diagnostic');};const response=await f.request('/api/guest-postcard',postcard());assert.equal(response.status,201);await Promise.all(f.pending);assert.equal(f.sqlite.prepare("SELECT COUNT(*) n FROM photos WHERE status='pending'").get().n,1);assert.doesNotMatch(await response.text(),/private analytics/);
  }finally{globalThis.fetch=original;f.sqlite.close();}
 });
+
+test('reference postcard keeps download separate from real review, and respects closure', async () => {
+  const f=fixture();
+  try {
+    const title='Postcards for Mara';
+    await f.configure({title});
+    const page=async (path='/contribute')=>(await f.request(path)).text();
+    assert.doesNotMatch(await page(),/reference-postcard\.js/);
+    f.env.PUBLIC_ORIGIN='https://creator-hub-guestbook.loftwah.com';
+    const home=await page('/');
+    assert.match(home,/href="\/contribute">Make a postcard/);
+    const markup=await page();
+    assert.match(markup,/id="photo-file"[^>]+accept="image\/jpeg,image\/png,image\/webp"/);
+    assert.doesNotMatch(markup,/id="photo-file"[^>]+name=/);
+    assert.match(markup,/id="save-postcard" type="button" disabled>Download PNG/);
+    assert.match(markup,/<details id="send-options">/);
+    assert.match(markup,/This sends a real submission/);
+    assert.match(markup,/name="consent" type="checkbox" required>/);
+    assert.match(markup,/<button type="submit" disabled>Send for approval/);
+    assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM photos').get().n,0);
+    await f.configure({title,guestAccess:'closed'});
+    assert.doesNotMatch(await page(),/reference-postcard\.js|send-options|name="consent"/);
+    await f.configure({title:'Another guestbook'});
+    assert.doesNotMatch(await page(),/reference-postcard\.js|send-options/);
+  }finally{f.sqlite.close()}
+});

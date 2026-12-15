@@ -138,7 +138,7 @@ test("only the public reference gallery carries Mara's demo notice and postcard 
     assert.match(body, /name="twitter:description" content="Fictional Creator Hub example/);
     assert.equal(body.split(origin + "/brand/postcards-for-mara-20261215.jpg").length, 3);
     assert.match(body, /href="https:\/\/creator-hub.loftwah.com\/"/);
-    if (path === "/contribute") assert.match(body,/This form sends real submissions for review/);
+    if (path === "/contribute") assert.match(body,/Only Send for approval puts a postcard in the real review queue/);
   }
   for (const body of [await page("/owner"), await page("/r/another/c/1/"), await page("/", "https://example.test"), await page("/", origin, "Another gallery")]) {
     assert.doesNotMatch(body, /Creator Hub demo|postcards-for-mara-20261215|Fictional Creator Hub example/);
