@@ -126,3 +126,21 @@ test("invalid owner destinations fail closed and request query data cannot choos
   const response=await commonAPI(new Request("https://example.test/owner"),{OWNER_STUDIO_URL:destination},"/owner","","fixture_session");assert.equal(response.status,503);assert.equal(response.headers.get("Set-Cookie"),null);assert.equal(response.headers.get("Location"),null);
  }
 });
+
+test("only the public reference gallery carries Mara's demo notice and postcard artwork", async () => {
+  const title = "Postcards for Mara";
+  const origin = "https://creator-hub-guestbook.loftwah.com";
+  const page = (path, site = origin, name = title) =>
+    html(name, "<h1>Collection</h1>", "", "guestbook", "daylight", "A gallery", site, path, site, name).text();
+  for (const path of ["/", "/contribute", "/item/approved-1"]) {
+    const body = await page(path);
+    assert.match(body, /Mara Quinn and the original postcard are fictional/);
+    assert.match(body, /name="twitter:description" content="Fictional Creator Hub example/);
+    assert.equal(body.split(origin + "/brand/postcards-for-mara-20261215.jpg").length, 3);
+    assert.match(body, /href="https:\/\/creator-hub.loftwah.com\/"/);
+    if (path === "/contribute") assert.match(body,/This form sends real submissions for review/);
+  }
+  for (const body of [await page("/owner"), await page("/r/another/c/1/"), await page("/", "https://example.test"), await page("/", origin, "Another gallery")]) {
+    assert.doesNotMatch(body, /Creator Hub demo|postcards-for-mara-20261215|Fictional Creator Hub example/);
+  }
+});
