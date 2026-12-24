@@ -37,3 +37,9 @@ isolated transport locations and never acquires production records or media.
 - `pnpm test:member-runtime` builds the production bundle and exercises the named service in an isolated fictional database and bucket.
 
 Keep production migrations inside the guarded release. cf uses the D1 database ID and defaults to remote access. A code rollback must preserve the existing database, migration history, private media, secrets and service bindings.
+
+## Routine releases
+
+Keep the original first edit timestamp in UTC through review, integration and any retry. Set `FIRST_EDIT_UTC` to that ISO timestamp for `pnpm run deploy`. The final log line separates check, bundle, migration, upload, exact identity and sharing times in milliseconds. An absent or future timestamp leaves elapsed time unknown. After the guard, exercise the changed journey on the reference host. Include that action in the 120 seconds and report any overrun on the owning issue under [Composer #624](https://github.com/loftwah/app-composer/issues/624).
+
+The guard runs the same production dry run as `pnpm build` after `pnpm check` verifies the types and generated files. The source comparison between those steps prevents reuse after a change. Standalone builds still run their own type check.
