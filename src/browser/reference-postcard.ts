@@ -98,6 +98,178 @@
       reset();
       file.focus();
     };
+    const showPhoto = () => {
+      if (!photo) return;
+      if (framing) {
+        const wide = photo.width * 535 > photo.height * 490;
+        framing.hidden = photo.width * 535 === photo.height * 490;
+        framing.querySelector("#photo-direction")!.textContent = wide
+          ? "Horizontal position"
+          : "Vertical position";
+        framing.querySelector("#photo-start")!.textContent = wide
+          ? "Left"
+          : "Top";
+        framing.querySelector("#photo-end")!.textContent = wide
+          ? "Right"
+          : "Bottom";
+      }
+      remove.hidden = false;
+      if (preview) preview.open = true;
+      photoStatus.textContent =
+        "Photo added. Check the preview before sending.";
+    };
+    const drafts = document.querySelector<HTMLElement>("#draft-options");
+    const loadDraft = document.querySelector<HTMLInputElement>("#open-draft");
+    const keep = document.querySelector<HTMLButtonElement>("#save-draft");
+    const notice = document.querySelector<HTMLElement>("#draft-status");
+    if (
+      drafts &&
+      loadDraft &&
+      keep &&
+      notice &&
+      remove &&
+      fill &&
+      position &&
+      pan &&
+      photoStatus &&
+      framing
+    ) {
+      drafts.hidden = false;
+      keep.onclick = () => {
+        if (busy || preparing || sent) return;
+        try {
+          let image: string | null = null;
+          if (photo) {
+            const c = document.createElement("canvas");
+            const scale = Math.min(
+              1,
+              1600 / Math.max(photo.width, photo.height),
+            );
+            c.width = Math.max(1, Math.round(photo.width * scale));
+            c.height = Math.max(1, Math.round(photo.height * scale));
+            c.getContext("2d")!.drawImage(photo, 0, 0, c.width, c.height);
+            image = c.toDataURL("image/png");
+            if (!image.startsWith("data:image/png;base64,")) throw Error();
+          }
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(
+            new Blob(
+              [
+                JSON.stringify({
+                  format: "mara.postcard",
+                  version: 1,
+                  message: caption.value,
+                  alias: authorField.value,
+                  photo: image,
+                  fill: fill.checked,
+                  position: position.valueAsNumber,
+                }),
+              ],
+              { type: "application/json" },
+            ),
+          );
+          a.download = "mara-postcard.json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          notice.textContent =
+            "Check your downloads before closing this page. Nothing was sent.";
+        } catch {
+          notice.textContent =
+            "Couldn’t prepare the draft. Keep this page open.";
+        }
+      };
+      loadDraft.onchange = async () => {
+        const input = loadDraft.files?.[0];
+        loadDraft.value = "";
+        if (!input || busy || preparing || sent) return;
+        if (
+          caption.value ||
+          authorField.value ||
+          photo ||
+          permission.checked ||
+          code.value ||
+          uncertain.size
+        ) {
+          notice.textContent =
+            "Your work is still here. Open a blank postcard in another tab to load a draft.";
+          return;
+        }
+        fieldset.disabled = preparing = true;
+        notice.textContent = "";
+        let bitmap: ImageBitmap | undefined;
+        try {
+          if (input.size > 16000000) throw Error();
+          const d = JSON.parse(await input.text());
+          if (
+            d.format !== "mara.postcard" ||
+            d.version !== 1 ||
+            typeof d.message !== "string" ||
+            d.message.length > 160 ||
+            typeof d.alias !== "string" ||
+            d.alias.length > 60 ||
+            /[\r\n]/.test(d.alias) ||
+            typeof d.fill !== "boolean" ||
+            !Number.isInteger(d.position) ||
+            d.position < 0 ||
+            d.position > 100
+          )
+            throw Error();
+          if (d.photo !== null) {
+            const prefix = "data:image/png;base64,";
+            if (typeof d.photo !== "string" || !d.photo.startsWith(prefix))
+              throw Error();
+            const bytes = Uint8Array.from(
+              atob(d.photo.slice(prefix.length)),
+              (c) => c.charCodeAt(0),
+            );
+            const header = new DataView(bytes.buffer);
+            if (
+              header.getUint32(0) !== 0x89504e47 ||
+              header.getUint32(4) !== 0x0d0a1a0a ||
+              header.getUint32(12) !== 0x49484452 ||
+              header.getUint32(16) > 1600 ||
+              header.getUint32(20) > 1600
+            )
+              throw Error();
+            bitmap = await createImageBitmap(
+              new Blob([bytes], { type: "image/png" }),
+            );
+          }
+          if (
+            caption.value ||
+            authorField.value ||
+            photo ||
+            permission.checked ||
+            code.value
+          )
+            throw Error();
+          if (bitmap) {
+            photo = bitmap;
+            bitmap = undefined;
+            showPhoto();
+            fill.checked = d.fill;
+            position.value = String(d.position);
+            pan.hidden = !d.fill;
+          }
+          caption.value = d.message;
+          authorField.value = d.alias;
+          send.open = false;
+          permission.checked = downloaded = false;
+          code.value = "";
+          preview.open = true;
+          notice.textContent =
+            "Draft opened. Check the preview and keep editing.";
+        } catch {
+          bitmap?.close();
+          notice.textContent =
+            "Couldn’t open that file. Choose a postcard draft from this page.";
+        } finally {
+          fieldset.disabled = preparing = false;
+          form.dispatchEvent(new Event("input"));
+        }
+      };
+    }
+
     file.onchange = async () => {
       const picked = file.files?.[0];
       reset(false);
@@ -114,23 +286,7 @@
           throw Error();
         photo = await createImageBitmap(picked);
         if (!photo.width || !photo.height) throw Error();
-        if (framing) {
-          const wide = photo.width * 535 > photo.height * 490;
-          framing.hidden = photo.width * 535 === photo.height * 490;
-          framing.querySelector("#photo-direction")!.textContent = wide
-            ? "Horizontal position"
-            : "Vertical position";
-          framing.querySelector("#photo-start")!.textContent = wide
-            ? "Left"
-            : "Top";
-          framing.querySelector("#photo-end")!.textContent = wide
-            ? "Right"
-            : "Bottom";
-        }
-        remove.hidden = false;
-        if (preview) preview.open = true;
-        photoStatus.textContent =
-          "Photo added. Check the preview before sending.";
+        showPhoto();
       } catch {
         reset();
         photoStatus.textContent =

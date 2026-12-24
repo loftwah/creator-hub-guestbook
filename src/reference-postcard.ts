@@ -30,6 +30,13 @@ export function referencePostcard() {
     <form id="guest-postcard" method="post" action="/api/guest-postcard" autocomplete="off">
       <fieldset aria-label="Make a postcard">
         <div>
+          <details id="draft-options" hidden>
+            <summary>Keep editing on another device</summary>
+            <p class="small">Save a private file with your message, alias and the whole photo, including cropped edges. Anyone with the file can see them. Your guest code and permission stay out.</p>
+            <button type="button" id="save-draft" class="secondary">Download draft</button>
+            <label>Open a draft on a blank postcard<input id="open-draft" type="file" accept=".json,application/json"></label>
+            <p id="draft-status" role="status" class="small"></p>
+          </details>
           <label>Your message<textarea id="postcard-message" name="caption" maxlength="160" rows="4" required aria-describedby="message-help message-count"></textarea></label>
           <p class="small" id="message-help">Up to 160 characters. Leave out private contact details.</p>
           <div class="row"><span class="small" id="message-count"></span>
